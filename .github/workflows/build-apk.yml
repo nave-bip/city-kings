@@ -8,10 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure Live Auto-Update URL (GitHub Pages)
+      - name: Auto-Detect & Unzip Project
         run: |
+          if ls *.zip 1> /dev/null 2>&1; then
+            unzip -o *.zip -d unpacked_project
+          fi
+          SETTINGS=$(find . -name "settings.gradle" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle not found. Files in repo:"
+            ls -la
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$SETTINGS")
+          echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
           LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
-          sed -i "s|__LIVE_GAME_URL__|${LIVE_URL}|g" app/src/main/java/com/citykings/game/MainActivity.java
+          MAIN_JAVA=$(find "$PROJ_DIR" -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN_JAVA" ]; then
+            sed -i "s|__LIVE_GAME_URL__|${LIVE_URL}|g" "$MAIN_JAVA"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -20,9 +34,10 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Build Debug APK
+        working-directory: ${{ env.PROJ_DIR }}
         run: gradle assembleDebug --no-daemon
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: city-kings-autoupdate-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app-debug.apk"
