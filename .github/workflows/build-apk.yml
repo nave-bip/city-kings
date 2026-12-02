@@ -8,19 +8,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Auto-Detect & Unzip Project
+      - name: Auto-Detect & Fix Gradle Plugin Version
         run: |
           if ls *.zip 1> /dev/null 2>&1; then
             unzip -o *.zip -d unpacked_project
           fi
           SETTINGS=$(find . -name "settings.gradle" | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found. Files in repo:"
-            ls -la
-            exit 1
-          fi
           PROJ_DIR=$(dirname "$SETTINGS")
           echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
+          rm -f "$PROJ_DIR/build.gradle"
+          sed -i "s|id 'com.android.application'$|id 'com.android.application' version '8.5.2'|g" "$PROJ_DIR/app/build.gradle"
           LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
           MAIN_JAVA=$(find "$PROJ_DIR" -name "MainActivity.java" | head -n 1)
           if [ -n "$MAIN_JAVA" ]; then
