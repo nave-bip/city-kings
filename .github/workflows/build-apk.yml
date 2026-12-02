@@ -8,21 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Auto-Detect & Fix Gradle Plugin Version
+      - name: Unzip Project & Configure Auto-Update
         run: |
-          if ls *.zip 1> /dev/null 2>&1; then
-            unzip -o *.zip -d unpacked_project
+          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Please upload city_kings_autoupdate_android.zip to the repo!"
+            exit 1
           fi
-          SETTINGS=$(find . -name "settings.gradle" | head -n 1)
-          PROJ_DIR=$(dirname "$SETTINGS")
-          echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
-          rm -f "$PROJ_DIR/build.gradle"
-          sed -i "s|id 'com.android.application'$|id 'com.android.application' version '8.5.2'|g" "$PROJ_DIR/app/build.gradle"
+          rm -rf unpacked_project
+          unzip -o "$ZIP_FILE" -d unpacked_project
           LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
-          MAIN_JAVA=$(find "$PROJ_DIR" -name "MainActivity.java" | head -n 1)
-          if [ -n "$MAIN_JAVA" ]; then
-            sed -i "s|__LIVE_GAME_URL__|${LIVE_URL}|g" "$MAIN_JAVA"
-          fi
+          sed -i "s|__LIVE_GAME_URL__|${LIVE_URL}|g" unpacked_project/app/src/main/java/com/citykings/game/MainActivity.java
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -31,10 +27,10 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Build Debug APK
-        working-directory: ${{ env.PROJ_DIR }}
+        working-directory: unpacked_project
         run: gradle assembleDebug --no-daemon
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: city-kings-autoupdate-apk
-          path: "**/app-debug.apk"
+          path: unpacked_project/app/build/outputs/apk/debug/app-debug.apk
