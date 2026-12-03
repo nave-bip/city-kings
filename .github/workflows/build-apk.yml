@@ -8,17 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip Project & Configure Auto-Update
+      - name: Unzip & Remove Heavy AndroidX Dependencies
         run: |
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Please upload city_kings_autoupdate_android.zip to the repo!"
-            exit 1
-          fi
           rm -rf unpacked_project
           unzip -o "$ZIP_FILE" -d unpacked_project
           LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
           sed -i "s|__LIVE_GAME_URL__|${LIVE_URL}|g" unpacked_project/app/src/main/java/com/citykings/game/MainActivity.java
+          sed -i 's/compileSdk 35/compileSdk 34/g; s/targetSdk 35/targetSdk 34/g' unpacked_project/app/build.gradle
+          sed -i '/androidx\./d' unpacked_project/app/build.gradle
+          sed -i 's/import androidx.appcompat.app.AppCompatActivity;/import android.app.Activity;/g; s/extends AppCompatActivity/extends Activity/g' unpacked_project/app/src/main/java/com/citykings/game/MainActivity.java
+          sed -i 's/Theme.AppCompat.NoActionBar/@android:style\/Theme.Black.NoTitleBar.Fullscreen/g' unpacked_project/app/src/main/res/values/styles.xml
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -34,3 +34,4 @@ jobs:
         with:
           name: city-kings-autoupdate-apk
           path: unpacked_project/app/build/outputs/apk/debug/app-debug.apk
+          
