@@ -1,4 +1,4 @@
-name: Build City Kings Auto-Update APK
+name: Build City Kings Neural Voice APK
 on:
   workflow_dispatch:
   push:
@@ -8,17 +8,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip & Remove Heavy AndroidX Dependencies
+      - name: Unzip Project
         run: |
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
           rm -rf unpacked_project
           unzip -o "$ZIP_FILE" -d unpacked_project
-          LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
-          sed -i "s|__LIVE_GAME_URL__|${LIVE_URL}|g" unpacked_project/app/src/main/java/com/citykings/game/MainActivity.java
-          sed -i 's/compileSdk 35/compileSdk 34/g; s/targetSdk 35/targetSdk 34/g' unpacked_project/app/build.gradle
-          sed -i '/androidx\./d' unpacked_project/app/build.gradle
-          sed -i 's/import androidx.appcompat.app.AppCompatActivity;/import android.app.Activity;/g; s/extends AppCompatActivity/extends Activity/g' unpacked_project/app/src/main/java/com/citykings/game/MainActivity.java
-          sed -i 's/Theme.AppCompat.NoActionBar/@android:style\/Theme.Black.NoTitleBar.Fullscreen/g' unpacked_project/app/src/main/res/values/styles.xml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate 205 Neural Voice Acting Clips (edge-tts + 48kbps ffmpeg)
+        run: |
+          pip install --quiet edge-tts
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 unpacked_project/scripts/generate_voices.py unpacked_project/app/src/main/assets/www/assets/audio/voices
+          COUNT=$(find unpacked_project/app/src/main/assets/www/assets/audio/voices -name "*.mp3" -size +0c | wc -l)
+          echo "Verified Neural MP3 count: $COUNT"
+          test "$COUNT" -ge 200
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -32,6 +37,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: city-kings-autoupdate-apk
+          name: city-kings-v9-neural-apk
           path: unpacked_project/app/build/outputs/apk/debug/app-debug.apk
-          
